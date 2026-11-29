@@ -22,6 +22,10 @@
 \usepackage{xcolor}
 \usepackage{float}
 
+% Our packages
+\usepackage{longtable}
+\usepackage{booktabs}
+
 % ======================== ASSIGNMENT CONSTRAINTS ========================
 % Phase 2 is GROUP WORK. Each group has 3--4 students.
 % The report must be in English and submitted as a PDF.
@@ -60,19 +64,60 @@
 
 \section{Introduction \& Problem Recap}
 
-The university students will receive a large volume of emails everyday, which contains assignment / quiz / exam announcement, event invitation, security alert, bank statement notification, promotion, etc. Spending time on checking these emails can be annoying. And the performance of filter function by email apps like Gmail and Outlook is not good enough. After checking these emails, make it to the schedule can also be another issues to the university students.
+University students receive a large volume of emails every day, including assignment announcements, examination reminders, event invitations, security alerts, and promotional messages. Identifying important emails among these messages can be time-consuming, while conventional email filtering systems may not always accurately distinguish relevant messages from spam.
 
-The project will contains classification of the emails, summarize an email from paragraph form to bullet-point form, integrate different emails to generate a schedule. But we will not make an agent to help users to write emails.
+This project aims to develop an AI-based email assistant to help students manage their emails more efficiently. The original project scope includes email classification, content summarization, and schedule generation based on information extracted from emails. This Phase 2 report focuses on the implementation and evaluation of the email classification component, which distinguishes normal emails (ham) from spam.
 
-The inputs is the email contents, and the output will be the summary (category, bullet-points, etc.) of each email, the schedule created by the AI. As the project is highly related to the campus and student life, it should have a better performance on the typical emails which students receives. To evaluate the performance, we can apply the precision, recall and other measurement to find the difference of performance between different solutions.
+The input consists of raw email text, and the classification output is a binary label indicating whether an email is ham or spam. Three approaches are investigated: K-nearest neighbours (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Their performance is evaluated using accuracy, precision, recall, and F1-score, with particular attention to their ability to identify both classes correctly.
 
 \section{Data Collection \& Methodology}
-Describe how the data were obtained, created, sampled, labelled, cleaned, and split. Report relevant dataset sizes and characteristics. Explain the selected AI methodology, baselines, evaluation design, and any privacy, consent, fairness, or safety measures. Justify major methodological choices.
 
-[Replace this instruction with your report content.]
+
+The experiments use locally stored JSON Lines data files containing raw
+email text and binary labels. Label \texttt{1} represents spam and label
+\texttt{0} represents ham (normal email). The implementation loads
+\texttt{F:\textbackslash{}ge2340\textbackslash{}data\textbackslash{}train.jsonl}
+and
+\texttt{F:\textbackslash{}ge2340\textbackslash{}data\textbackslash{}test.jsonl},
+and reads the \texttt{text} and \texttt{label} fields.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Split & Number of messages & Ham & Spam \\
+\midrule
+Training & 31,716 & 15,553 & 16,163 \\
+Test & 2,000 & 992 & 1,008 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class distribution is approximately balanced in both splits. No
+separate validation split or model-selection split was used for the
+reported test results. The test set was used for final evaluation, with
+hyperparameters selected from the observed grid-search runs.
+
+Three approaches were compared:
+
+\begin{enumerate}
+    \item \textbf{K-nearest neighbours (KNN)}:
+    TF-IDF term vectors and cosine similarity.
+
+    \item \textbf{Support vector machine (SVM)}:
+    384-dimensional sentence embeddings and a linear SVM classifier.
+
+    \item \textbf{MLP neural network}:
+    Sentence embeddings passed through a fully connected network
+    with ReLU activations and dropout.
+\end{enumerate}
+
+The purpose of this comparison is to evaluate whether richer semantic
+embeddings improve binary spam classification and whether a nonlinear
+classifier provides a meaningful advantage over linear or instance-based
+methods.
 
 \section{Implementation Details}
-Describe the system pipeline, model/configuration, tools, training or inference procedure, and deployment or interface design. Provide enough detail for readers to understand and reproduce the workflow. Do not paste large blocks of code; use a public repository link when the project involves extensive coding.
 
 % A compact architecture or workflow figure is encouraged.
 % \begin{figure}[t]
@@ -82,10 +127,95 @@ Describe the system pipeline, model/configuration, tools, training or inference 
 %   \label{fig:workflow}
 % \end{figure}
 
-[Replace this instruction with your report content.]
+
+\subsection{KNN}\label{knn}
+
+The KNN implementation in \texttt{method1knn.py} constructs a TF-IDF
+representation using the training messages. English stop words are
+removed and the vocabulary is limited to 5,000 features. The test text
+is transformed with the fitted TF-IDF vectorizer.
+
+\begin{itemize}
+\item
+  Training representation: dense 31,716-by-5,000 Torch tensor.
+\item
+  Test representation: TF-IDF vectors for the test messages.
+\item
+  Distance measure: cosine similarity.
+\item
+  Neighbour count: initially K = 5.
+\item
+  Prediction rule: majority vote among the five most similar training
+  messages.
+\end{itemize}
+
+The implementation loads the complete training set into a tensor
+knowledge base and evaluates the test samples in batches. The reported
+KNN run evaluated 5,000 test entries, but the available test split
+contains 2,000 messages.
+
+\subsection{Encoder and Linear SVM}\label{encoder-and-linear-svm}
+
+The SVM implementation in \texttt{method2encoderonly.py} uses the
+\texttt{all-MiniLM-L6-v2} Sentence Transformer. Text is converted to
+normalized embeddings with 384 dimensions.
+
+\begin{itemize}
+\item
+  Training/test embeddings are computed independently for the two
+  supplied JSONL splits.
+\item
+  \texttt{normalize\_embeddings=True} normalizes each embedding to unit
+  length.
+\item
+  A \texttt{LinearSVC} classifier is fitted on the training embeddings.
+\item
+  The test embeddings are passed to the fitted classifier.
+\item
+  The implementation prints a classification report and saves the
+  trained classifier as \texttt{spam\_svm.joblib}.
+\item
+  The random state of the SVM is set to 42.
+\end{itemize}
+
+This implementation uses a linear decision boundary in the learned
+semantic embedding space and is the main linear baseline.
+
+\subsection{MLP Neural Network}\label{mlp-neural-network}
+
+The MLP implementation in \texttt{method3.py} reuses the same
+\texttt{all-MiniLM-L6-v2} sentence embeddings. \texttt{DynamicMLP}
+builds a network containing an input linear layer, ReLU layers, dropout,
+and a final binary-logit output.
+
+\begin{itemize}
+
+\item
+  Embedding dimension: 384.
+\item
+  Hidden widths tested: 64, 128, 256, and 512 in the first run; 512,
+  1,024, and 2,048 in the second run.
+\item
+  Hidden depth K: 2--5 in the first run and 4--6 in the second run.
+\item
+  Dropout: 0.2.
+\item
+  Optimizer: Adam.
+\item
+  Learning rate: 0.001.
+\item
+  Loss: binary cross-entropy with logits.
+\item
+  Decision threshold: probability greater than 0.5 is classified as
+  spam.
+\end{itemize}
+
+The full grid search shares the same extracted training and test
+embeddings. In the first run, 20 combinations were evaluated for 60
+epochs. In the second run, nine combinations were evaluated for 100
+epochs.
 
 \section{Results \& Evaluation}
-Present qualitative and quantitative results using appropriate metrics, baselines, tables, figures, examples, or user feedback. Explain the evaluation protocol and analyze whether the results support the project goals. Include important negative results or failure cases rather than reporting only successful examples.
 
 % \begin{table}[t]
 %   \centering
@@ -101,25 +231,194 @@ Present qualitative and quantitative results using appropriate metrics, baseline
 %   \end{tabular}
 % \end{table}
 
-[Replace this instruction with your report content.]
+
+\subsection{KNN Results}\label{knn-results}
+
+For the main K = 5 KNN evaluation:
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Class & Precision & Recall & F1-score & Support \\
+\midrule
+Ham & 0.98 & 0.97 & 0.97 & 992 \\
+Spam & 0.97 & 0.98 & 0.97 & 1,008 \\
+\textbf{Accuracy} & & & \textbf{0.9745} & 2,000 \\
+Macro average & 0.97 & 0.97 & 0.97 & 2,000 \\
+Weighted average & 0.97 & 0.97 & 0.97 & 2,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The effect of the K value was also recorded separately:
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{rr}
+\toprule
+K & Test accuracy \\
+\midrule
+5 & 0.9669 \\
+6 & 0.9835 \\
+7 & 0.9752 \\
+8 & 0.9835 \\
+9 & 0.9835 \\
+10 & 0.9835 \\
+11 & 0.9669 \\
+12 & 0.9835 \\
+13 & 0.9752 \\
+14 & 0.9752 \\
+15 & 0.9669 \\
+16--20 & 0.9752 \\
+40 & 0.9587 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The K-sweep shows that performance depends on the neighbour count, with
+K values from 6 to 10 often reaching 0.9835 in the recorded run. The
+separate K = 5 run reported 97.45\% accuracy, so the result should be
+interpreted as evidence of generally strong performance rather than a
+fixed exact KNN benchmark.
+
+\subsection{SVM Results}\label{svm-results}
+
+The SVM baseline is implemented and trained with normalized
+\texttt{all-MiniLM-L6-v2} embeddings, and the script reports precision,
+recall, F1-score, and support on the test set. Because only the
+implementation was supplied and no numerical classification-report
+output was recorded, a measured SVM accuracy is not reported in this
+version of the table to avoid inventing results.
+
+\subsection{MLP Grid Search}\label{mlp-grid-search}
+
+The first 60-epoch run selected the following strongest configurations:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{rrrrrrr}
+\toprule
+K & Hidden width & Epochs & Test accuracy & Ham F1 & Spam F1 & Final loss \\
+\midrule
+3 & 512 & 60 & 0.9815 & 0.981285 & 0.981710 & 0.037266 \\
+4 & 512 & 60 & 0.9845 & 0.984351 & 0.984646 & 0.021751 \\
+5 & 512 & 60 & 0.9845 & 0.984367 & 0.984631 & 0.014390 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The best result in the first run was 98.45\% accuracy, shared by two
+configurations:
+
+\begin{itemize}
+\item
+  K = 4, hidden dimension = 512.
+\item
+  K = 5, hidden dimension = 512.
+\end{itemize}
+
+The second 100-epoch run produced the best overall MLP result:
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{rrrrrrr}
+\toprule
+K & Hidden width & Test accuracy & Ham F1 & Spam F1 & Macro F1 & Final loss \\
+\midrule
+4 & 512 & 0.9865 & 0.986357 & 0.986640 & 0.986499 & 0.001805 \\
+6 & 2,048 & 0.9865 & 0.986384 & 0.986614 & 0.986499 & 0.000098 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both configurations reached 98.65\% test accuracy. The K = 4, 512-wide
+configuration was the preferred stored configuration because it also
+produced a very low final training loss and the best overall spam F1 in
+this run.
+
+For comparison, the available benchmark results are:
+
+\begin{longtable}[]{@{}lr@{}}
+\toprule\noalign{}
+Method & Reported test accuracy \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+KNN, TF-IDF, K = 5 & 97.45\% \\
+SVM, Sentence Transformer embeddings & Not supplied \\
+MLP, K = 4, hidden width = 512 & 98.65\% \\
+\end{longtable}
+
 
 \section{Discussion}
-Discuss the solution's strengths and weaknesses, practical benefits and risks, limitations, robustness, and generalizability. Describe unique team experiences, unexpected findings, failed attempts, and lessons learned during data collection and implementation. Explain how the system could be improved or responsibly deployed.
+The MLP achieved the strongest recorded test accuracy, reaching 98.65\%,
+compared with 97.45\% for the primary KNN run. It also showed strong and
+balanced per-class F1 scores, indicating that it correctly identifies
+both ham and spam with little class imbalance. The KNN results remain
+competitive, but the main run and the K-sweep vary with implementation
+settings and dataset batching, so a larger or repeated evaluation is
+advisable before drawing a final KNN ranking.
 
-[Replace this instruction with your report content.]
+The second MLP grid search suggests that additional training epochs and
+wider hidden layers can improve performance. However, the very small
+final losses, especially those below 0.0001, indicate that some
+configurations may be close to memorizing the training embeddings. The
+held-out test accuracy does not give a large margin over the 60-epoch
+configurations, so the improvement should not automatically be
+attributed solely to architecture depth or width. A separate validation
+set and repeated random seeds would help distinguish genuine
+generalization from run-specific behavior.
+
+The SVM is likely to provide an informative and more computationally
+efficient comparison. Its linear boundary applied to normalized sentence
+embeddings can be both competitive and less prone to overfitting than a
+deep MLP. Reusing the same embeddings and test set would enable a direct
+comparison once the SVM's numerical results are included.
+
+Overall, sentence embeddings outperform the TF-IDF KNN representation in
+the recorded MLP results, while the MLP grid search is more
+computationally expensive and harder to tune. Practical model selection
+should therefore consider not only accuracy but also training cost,
+inference cost, reproducibility, and model interpretability.
+
+\subsection{Limitations and Future Work}\label{limitations-and-future-work}
+
+\begin{itemize}
+\item
+  The same test set was used to compare and tune several configurations;
+  a separate held-out test set would provide a less optimistic estimate.
+\item
+  No repeated seeds or confidence intervals are reported.
+\item
+  The KNN implementation does not save the complete reported K-sweep in
+  the same reproducible output file.
+\item
+  The SVM numerical metrics should be inserted in the final report once
+  available.
+\item
+  Future work could add stratified cross-validation, confusion matrices,
+  ROC-AUC, and error analysis of misclassified messages.
+\item
+  Longer text, duplicate messages, malformed lines, and adversarial spam
+  variants could be investigated separately.
+\end{itemize}
 
 \section{Conclusion}
-Summarize the implemented solution, the most important results, the team's unique findings, the principal limitations, and the most promising next step. Do not introduce new experiments or unsupported claims here.
+This project implemented and evaluated three machine learning approaches for email spam classification: K-nearest neighbours (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Among the reported results, the MLP achieved the highest test accuracy of 98.65%, with balanced F1-scores for both ham and spam. The KNN model also demonstrated competitive performance, achieving 97.45% accuracy in its main evaluation. However, numerical SVM results were unavailable for direct comparison.
 
-[Replace this instruction with your report content.]
+The experiments highlight the potential of sentence embeddings for email classification, while also showing the importance of model configuration and training cost. Nevertheless, the evaluation has limitations, including the use of the test set during model selection and the absence of repeated experiments. Future work should introduce a separate validation set, conduct repeated evaluations, and further investigate misclassified emails to improve the reliability and generalisation of the system.
 
 % ======================= References (included in page limit) =======================
 % Cite sources in the text and replace the sample entry below.
-\begin{thebibliography}{9}
-\small
-\bibitem{sample}
-[Author(s)], ``[Title],'' \emph{[Venue or Source]}, [Year].
-\end{thebibliography}
+% \begin{thebibliography}{9}
+% \small
+% \bibitem{sample}
+% [Author(s)], ``[Title],'' \emph{[Venue or Source]}, [Year].
+% \end{thebibliography}
 
 % Course policy reminder: LLMs may be used to refine and polish writing,
 % but may not be used to generate the submission text from scratch.
