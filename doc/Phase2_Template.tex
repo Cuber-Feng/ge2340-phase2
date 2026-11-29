@@ -9,7 +9,8 @@
 \documentclass{article}
 
 % ======================= REQUIRED STYLE =======================
-\usepackage[preprint]{ge2340_project}
+\usepackage[preprint,nonatbib]{ge2340_project}
+\usepackage[numbers]{natbib}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -25,6 +26,7 @@
 % Our packages
 \usepackage{longtable}
 \usepackage{booktabs}
+\usepackage{float}
 
 % ======================== ASSIGNMENT CONSTRAINTS ========================
 % Phase 2 is GROUP WORK. Each group has 3--4 students.
@@ -72,6 +74,9 @@ The input consists of raw email text, and the classification output is a binary 
 
 \section{Data Collection \& Methodology}
 
+The task is formulated as a binary classification problem to distinguish spam from ham emails, where label \texttt{1} represents spam and label \texttt{0} represents ham (normal email). The experiments use pre-split JSONL files containing the full email text, with 31,716 training messages and 2,000 test messages. This follows the binary spam classification task formulation of the UCI Spambase dataset \citep{hopkins1999spambase}.
+However, unlike Spambase, which uses 57 handcrafted numerical features, our methods operate on raw email text using TF-IDF with KNN or frozen sentence embeddings with SVM and MLP\@.
+
 The experiments use locally stored JSON Lines data files containing raw email text and binary labels. Label 1 represents spam and label 0 represents ham (normal email). The implementation loads \texttt{train.jsonl} and \texttt{test.jsonl}, and reads the \texttt{text} and \texttt{label} fields.
 
 \begin{table}[ht]
@@ -90,6 +95,10 @@ The class distribution is approximately balanced in both splits. No
 separate validation split or model-selection split was used for the
 reported test results. The test set was used for final evaluation, with
 hyperparameter selected from the observed grid-search runs.
+
+We compared three spam classifiers. Method 1 (TF-IDF + KNN) maps each email to a sparse bag-of-words vector from term frequency; labels come from the k nearest training emails by cosine similarity. There is no trained classifier—only a stored training library—so setup is simple but matching relies on shared words, not paraphrases.
+
+Methods 2 and 3 use a frozen sentence embedding model to map text into dense 384-D vectors that encode semantic similarity. A linear SVM (Method 2) or MLP (Method 3) is trained on these vectors only; the encoder is not fine-tuned. Embeddings usually generalize better than TF-IDF\@; inference is a single encode plus a small classifier, not a full training-set search.
 
 Three approaches were compared:
 
@@ -207,26 +216,11 @@ epochs.
 
 \section{Results \& Evaluation}
 
-% \begin{table}[t]
-%   \centering
-%   \caption{Main evaluation results (replace metrics and values).}
-%   \label{tab:main-results}
-%   \begin{tabular}{lcc}
-%     \toprule
-%     Method/Setting & Metric 1 $\uparrow$ & Metric 2 $\downarrow$ \\
-%     \midrule
-%     [Baseline] & [\ldots] & [\ldots] \\
-%     [Implemented solution] & [\ldots] & [\ldots] \\
-%     \bottomrule
-%   \end{tabular}
-% \end{table}
-
-
 \subsection{KNN Results}\label{knn-results}
 
 For the main K = 5 KNN evaluation:
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \begin{tabular}{lrrrr}
 \toprule
@@ -243,7 +237,7 @@ Weighted average & 0.97 & 0.97 & 0.97 & 2,000 \\
 
 The effect of the K value was also recorded separately:
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \begin{tabular}{rr}
 \toprule
@@ -274,18 +268,35 @@ fixed exact KNN benchmark.
 
 \subsection{SVM Results}\label{svm-results}
 
-The SVM baseline is implemented and trained with normalized
-\texttt{all-MiniLM-L6-v2} embeddings, and the script reports precision,
-recall, F1-score, and support on the test set. Because only the
-implementation was supplied and no numerical classification-report
-output was recorded, a measured SVM accuracy is not reported in this
-version of the table to avoid inventing results.
+The SVM model achieved an accuracy of 97.50\% on the test set.
+It obtained an F1-score of 0.97470 for ham emails and 0.97530
+for spam emails. The macro-average F1-score was 0.97500,
+indicating balanced performance across the two classes.
+
+\begin{table}[H]
+\centering
+\caption{Classification report of Method 2 (SVM)}
+\label{tab:svm_results}
+\begin{tabular}{lrrrr}
+\toprule
+Class & Precision & Recall & F1-score & Support \\
+\midrule
+0 (Ham)  & 0.97866 & 0.97077 & 0.97470 & 992  \\
+1 (Spam) & 0.97146 & 0.97917 & 0.97530 & 1008 \\
+\midrule
+Accuracy     &        &        & 0.97500 & 2000 \\
+Macro avg    & 0.97506 & 0.97497 & 0.97500 & 2000 \\
+Weighted avg & 0.97503 & 0.97500 & 0.97500 & 2000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 
 \subsection{MLP Grid Search}\label{mlp-grid-search}
 
 The first 60-epoch run selected the following strongest configurations:
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{rrrrrrr}
@@ -311,7 +322,7 @@ configurations:
 
 The second 100-epoch run produced the best overall MLP result:
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \small
 \begin{tabular}{rrrrrrr}
@@ -331,24 +342,25 @@ this run.
 
 For comparison, the available benchmark results are:
 
-\begin{longtable}[]{@{}lr@{}}
-\toprule\noalign{}
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
 Method & Reported test accuracy \\
-\midrule\noalign{}
-\endhead\bottomrule\noalign{}
-\endlastfoot{}
+\midrule
 KNN, TF-IDF, K = 5 & 97.45\% \\
-SVM, Sentence Transformer embeddings & Not supplied \\
+SVM, Sentence Transformer embeddings & 97.50\% \\
 MLP, K = 4, hidden width = 512 & 98.65\% \\
-\end{longtable}
-
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Discussion}
 The MLP achieved the strongest recorded test accuracy, reaching 98.65\%, compared with 97.45\% for the primary KNN run. It also showed strong and balanced per-class F1 scores, indicating that it correctly identifies both ham and spam with little class imbalance. The KNN results remain competitive, but the main run and the K-sweep vary with implementation settings and dataset batching, so a larger or repeated evaluation is advisable before drawing a final KNN ranking.
 
 The second MLP grid search suggests that additional training epochs and wider hidden layers can improve performance. However, the very small final losses, especially those below 0.0001, indicate that some configurations may be close to memorizing the training embeddings. The held-out test accuracy does not give a large margin over the 60-epoch configurations, so the improvement should not automatically be attributed solely to architecture depth or width. A separate validation set and repeated random seeds would help distinguish genuine generalization from run-specific behavior.
 
-The SVM is likely to provide an informative and more computationally efficient comparison. Its linear boundary applied to normalized sentence embeddings can be both competitive and less prone to over-fitting than a deep MLP\@. Reusing the same embeddings and test set would enable a direct comparison once the SVM's numerical results are included.
+SVM reaches 97.50\%, slightly above TF-IDF KNN (97.45\%) and about 1.15 points below the best MLP (98.65\%). This suggests a linear boundary on sentence embeddings already captures most of the signal, while the MLP's extra capacity gives only a small gain at higher tuning cost.
 
 Overall, sentence embeddings outperform the TF-IDF KNN representation in the recorded MLP results, while the MLP grid search is more computationally expensive and harder to tune. Practical model selection should therefore consider not only accuracy but also training cost, inference cost, reproducibility, and model interpretability.
 
@@ -362,25 +374,29 @@ Overall, sentence embeddings outperform the TF-IDF KNN representation in the rec
 \item
   The KNN implementation does not save the complete reported K-sweep in the same reproducible output file.
 \item
-  The SVM numerical metrics should be inserted in the final report once available.
-\item
   Future work could add stratified cross-validation, confusion matrices, ROC-AUC, and error analysis of misclassified messages.
 \item
   Longer text, duplicate messages, malformed lines, and adversarial spam variants could be investigated separately.
 \end{itemize}
 
 \section{Conclusion}
-This project implemented and evaluated three machine learning approaches for email spam classification: K-nearest neighbors (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Among the reported results, the MLP achieved the highest test accuracy of 98.65\%, with balanced F1-scores for both ham and spam. The KNN model also demonstrated competitive performance, achieving 97.45\% accuracy in its main evaluation. However, numerical SVM results were unavailable for direct comparison.
+This project implemented and evaluated three machine learning approaches for email spam classification: K-nearest neighbors (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Among the reported results, the MLP achieved the highest test accuracy of 98.65\%, with balanced F1-scores for both ham and spam. The KNN model also demonstrated competitive performance, achieving 97.45\% accuracy in its main evaluation. 
 
 The experiments highlight the potential of sentence embeddings for email classification, while also showing the importance of model configuration and training cost. Nevertheless, the evaluation has limitations, including the use of the test set during model selection and the absence of repeated experiments. Future work should introduce a separate validation set, conduct repeated evaluations, and further investigate misclassified emails to improve the reliability and generalization of the system.
 
 % ======================= References (included in page limit) =======================
 % Cite sources in the text and replace the sample entry below.
-% \begin{thebibliography}{9}
-% \small
-% \bibitem{sample}
-% [Author(s)], ``[Title],'' \emph{[Venue or Source]}, [Year].
-% \end{thebibliography}
+
+
+\begin{thebibliography}{9}
+\small
+
+\bibitem{hopkins1999spambase}
+M. Hopkins, E. Reeber, G. Forman, and B. Suermondt,
+``Spambase Data Set''
+UCI Machine Learning Repository, 1999.
+
+\end{thebibliography}
 
 % Course policy reminder: LLMs may be used to refine and polish writing,
 % but may not be used to generate the submission text from scratch.
