@@ -41,16 +41,16 @@
 
 % Use the fourth author block only for a four-member group.
 \author{
-  FENG Yuxiang (Student ID: 58520850)\\
+  FENG Yuxiang (Student ID\@: 58520850)\\
   \texttt{yuxiafeng2-c@my.cityu.edu.hk}
-  \And 
-  SOETANTO Darrel Edbert (Student ID: 58586617)\\
+  \And{}
+  SOETANTO Darrel Edbert (Student ID\@: 58586617)\\
   \texttt{dsoetanto2-c@my.cityu.edu.hk}
-  \AND
-  CHEN Lehan (Student ID: 58520456)\\
+  \AND{}
+  CHEN Lehan (Student ID\@: 58520456)\\
   \texttt{lehanchen2-c@my.cityu.edu.hk}
-  \And
-  TANG Shun Chong Adrian (Student ID: 60313420)\\
+  \And{}
+  TANG Shun Chong Adrian (Student ID\@: 60313420)\\
   \texttt{adriatang6-c@my.cityu.edu.hk}
 }
 
@@ -66,20 +66,13 @@
 
 University students receive a large volume of emails every day, including assignment announcements, examination reminders, event invitations, security alerts, and promotional messages. Identifying important emails among these messages can be time-consuming, while conventional email filtering systems may not always accurately distinguish relevant messages from spam.
 
-This project aims to develop an AI-based email assistant to help students manage their emails more efficiently. The original project scope includes email classification, content summarization, and schedule generation based on information extracted from emails. This Phase 2 report focuses on the implementation and evaluation of the email classification component, which distinguishes normal emails (ham) from spam.
+This project aims to develop an AI-based email assistant to help students manage their emails more efficiently. This report focuses on the implementation and evaluation of the email classification component, which distinguishes normal emails (ham) from spam.
 
-The input consists of raw email text, and the classification output is a binary label indicating whether an email is ham or spam. Three approaches are investigated: K-nearest neighbours (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Their performance is evaluated using accuracy, precision, recall, and F1-score, with particular attention to their ability to identify both classes correctly.
+The input consists of raw email text, and the classification output is a binary label indicating whether an email is ham or spam. Three approaches are investigated: K-nearest neighbors (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Their performance is evaluated using accuracy, precision, recall, and F1-score, with particular attention to their ability to identify both classes correctly.
 
 \section{Data Collection \& Methodology}
 
-
-The experiments use locally stored JSON Lines data files containing raw
-email text and binary labels. Label \texttt{1} represents spam and label
-\texttt{0} represents ham (normal email). The implementation loads
-\texttt{F:\textbackslash{}ge2340\textbackslash{}data\textbackslash{}train.jsonl}
-and
-\texttt{F:\textbackslash{}ge2340\textbackslash{}data\textbackslash{}test.jsonl},
-and reads the \texttt{text} and \texttt{label} fields.
+The experiments use locally stored JSON Lines data files containing raw email text and binary labels. Label 1 represents spam and label 0 represents ham (normal email). The implementation loads \texttt{train.jsonl} and \texttt{test.jsonl}, and reads the \texttt{text} and \texttt{label} fields.
 
 \begin{table}[ht]
 \centering
@@ -96,12 +89,12 @@ Test & 2,000 & 992 & 1,008 \\
 The class distribution is approximately balanced in both splits. No
 separate validation split or model-selection split was used for the
 reported test results. The test set was used for final evaluation, with
-hyperparameters selected from the observed grid-search runs.
+hyperparameter selected from the observed grid-search runs.
 
 Three approaches were compared:
 
 \begin{enumerate}
-    \item \textbf{K-nearest neighbours (KNN)}:
+    \item \textbf{K-nearest neighbors (KNN)}:
     TF-IDF term vectors and cosine similarity.
 
     \item \textbf{Support vector machine (SVM)}:
@@ -130,10 +123,7 @@ methods.
 
 \subsection{KNN}\label{knn}
 
-The KNN implementation in \texttt{method1knn.py} constructs a TF-IDF
-representation using the training messages. English stop words are
-removed and the vocabulary is limited to 5,000 features. The test text
-is transformed with the fitted TF-IDF vectorizer.
+The KNN implementation in \texttt{method1knn.py} constructs a TF-IDF representation using the training messages. English stop words are removed and the vocabulary is limited to 5,000 features. The test text is transformed with the fitted TF-IDF vectorizer.
 
 \begin{itemize}
 \item
@@ -143,7 +133,7 @@ is transformed with the fitted TF-IDF vectorizer.
 \item
   Distance measure: cosine similarity.
 \item
-  Neighbour count: initially K = 5.
+  Neighbor count: initially K = 5.
 \item
   Prediction rule: majority vote among the five most similar training
   messages.
@@ -196,7 +186,7 @@ and a final binary-logit output.
   Hidden widths tested: 64, 128, 256, and 512 in the first run; 512,
   1,024, and 2,048 in the second run.
 \item
-  Hidden depth K: 2--5 in the first run and 4--6 in the second run.
+  Hidden depth K\@: 2--5 in the first run and 4--6 in the second run.
 \item
   Dropout: 0.2.
 \item
@@ -276,7 +266,7 @@ K & Test accuracy \\
 \end{tabular}
 \end{table}
 
-The K-sweep shows that performance depends on the neighbour count, with
+The K-sweep shows that performance depends on the neighbor count, with
 K values from 6 to 10 often reaching 0.9835 in the recorded run. The
 separate K = 5 run reported 97.45\% accuracy, so the result should be
 interpreted as evidence of generally strong performance rather than a
@@ -345,9 +335,8 @@ For comparison, the available benchmark results are:
 \toprule\noalign{}
 Method & Reported test accuracy \\
 \midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
+\endhead\bottomrule\noalign{}
+\endlastfoot{}
 KNN, TF-IDF, K = 5 & 97.45\% \\
 SVM, Sentence Transformer embeddings & Not supplied \\
 MLP, K = 4, hidden width = 512 & 98.65\% \\
@@ -355,62 +344,35 @@ MLP, K = 4, hidden width = 512 & 98.65\% \\
 
 
 \section{Discussion}
-The MLP achieved the strongest recorded test accuracy, reaching 98.65\%,
-compared with 97.45\% for the primary KNN run. It also showed strong and
-balanced per-class F1 scores, indicating that it correctly identifies
-both ham and spam with little class imbalance. The KNN results remain
-competitive, but the main run and the K-sweep vary with implementation
-settings and dataset batching, so a larger or repeated evaluation is
-advisable before drawing a final KNN ranking.
+The MLP achieved the strongest recorded test accuracy, reaching 98.65\%, compared with 97.45\% for the primary KNN run. It also showed strong and balanced per-class F1 scores, indicating that it correctly identifies both ham and spam with little class imbalance. The KNN results remain competitive, but the main run and the K-sweep vary with implementation settings and dataset batching, so a larger or repeated evaluation is advisable before drawing a final KNN ranking.
 
-The second MLP grid search suggests that additional training epochs and
-wider hidden layers can improve performance. However, the very small
-final losses, especially those below 0.0001, indicate that some
-configurations may be close to memorizing the training embeddings. The
-held-out test accuracy does not give a large margin over the 60-epoch
-configurations, so the improvement should not automatically be
-attributed solely to architecture depth or width. A separate validation
-set and repeated random seeds would help distinguish genuine
-generalization from run-specific behavior.
+The second MLP grid search suggests that additional training epochs and wider hidden layers can improve performance. However, the very small final losses, especially those below 0.0001, indicate that some configurations may be close to memorizing the training embeddings. The held-out test accuracy does not give a large margin over the 60-epoch configurations, so the improvement should not automatically be attributed solely to architecture depth or width. A separate validation set and repeated random seeds would help distinguish genuine generalization from run-specific behavior.
 
-The SVM is likely to provide an informative and more computationally
-efficient comparison. Its linear boundary applied to normalized sentence
-embeddings can be both competitive and less prone to overfitting than a
-deep MLP. Reusing the same embeddings and test set would enable a direct
-comparison once the SVM's numerical results are included.
+The SVM is likely to provide an informative and more computationally efficient comparison. Its linear boundary applied to normalized sentence embeddings can be both competitive and less prone to over-fitting than a deep MLP\@. Reusing the same embeddings and test set would enable a direct comparison once the SVM's numerical results are included.
 
-Overall, sentence embeddings outperform the TF-IDF KNN representation in
-the recorded MLP results, while the MLP grid search is more
-computationally expensive and harder to tune. Practical model selection
-should therefore consider not only accuracy but also training cost,
-inference cost, reproducibility, and model interpretability.
+Overall, sentence embeddings outperform the TF-IDF KNN representation in the recorded MLP results, while the MLP grid search is more computationally expensive and harder to tune. Practical model selection should therefore consider not only accuracy but also training cost, inference cost, reproducibility, and model interpretability.
 
 \subsection{Limitations and Future Work}\label{limitations-and-future-work}
 
 \begin{itemize}
 \item
-  The same test set was used to compare and tune several configurations;
-  a separate held-out test set would provide a less optimistic estimate.
+  The same test set was used to compare and tune several configurations; a separate held-out test set would provide a less optimistic estimate.
 \item
   No repeated seeds or confidence intervals are reported.
 \item
-  The KNN implementation does not save the complete reported K-sweep in
-  the same reproducible output file.
+  The KNN implementation does not save the complete reported K-sweep in the same reproducible output file.
 \item
-  The SVM numerical metrics should be inserted in the final report once
-  available.
+  The SVM numerical metrics should be inserted in the final report once available.
 \item
-  Future work could add stratified cross-validation, confusion matrices,
-  ROC-AUC, and error analysis of misclassified messages.
+  Future work could add stratified cross-validation, confusion matrices, ROC-AUC, and error analysis of misclassified messages.
 \item
-  Longer text, duplicate messages, malformed lines, and adversarial spam
-  variants could be investigated separately.
+  Longer text, duplicate messages, malformed lines, and adversarial spam variants could be investigated separately.
 \end{itemize}
 
 \section{Conclusion}
-This project implemented and evaluated three machine learning approaches for email spam classification: K-nearest neighbours (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Among the reported results, the MLP achieved the highest test accuracy of 98.65%, with balanced F1-scores for both ham and spam. The KNN model also demonstrated competitive performance, achieving 97.45% accuracy in its main evaluation. However, numerical SVM results were unavailable for direct comparison.
+This project implemented and evaluated three machine learning approaches for email spam classification: K-nearest neighbors (KNN), support vector machine (SVM), and a multilayer perceptron (MLP). Among the reported results, the MLP achieved the highest test accuracy of 98.65\%, with balanced F1-scores for both ham and spam. The KNN model also demonstrated competitive performance, achieving 97.45\% accuracy in its main evaluation. However, numerical SVM results were unavailable for direct comparison.
 
-The experiments highlight the potential of sentence embeddings for email classification, while also showing the importance of model configuration and training cost. Nevertheless, the evaluation has limitations, including the use of the test set during model selection and the absence of repeated experiments. Future work should introduce a separate validation set, conduct repeated evaluations, and further investigate misclassified emails to improve the reliability and generalisation of the system.
+The experiments highlight the potential of sentence embeddings for email classification, while also showing the importance of model configuration and training cost. Nevertheless, the evaluation has limitations, including the use of the test set during model selection and the absence of repeated experiments. Future work should introduce a separate validation set, conduct repeated evaluations, and further investigate misclassified emails to improve the reliability and generalization of the system.
 
 % ======================= References (included in page limit) =======================
 % Cite sources in the text and replace the sample entry below.
