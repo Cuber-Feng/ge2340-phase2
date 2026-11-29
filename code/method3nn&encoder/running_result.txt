@@ -99,4 +99,3 @@ Epoch 25 | Train Loss: 0.6931
     accuracy                           0.50      2000
    macro avg       0.25      0.50      0.34      2000
 weighted avg       0.25      0.50      0.34      2000
-
