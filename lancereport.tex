@@ -1,0 +1,94 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\geometry{margin=1in}
+
+\title{GE 2340 Phase 2: Spam Classification Report}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Data Collection and Methodology}
+
+The experiments use locally stored JSON Lines files containing email text and binary labels. Label 1 represents spam and label 0 represents ham (normal email). The implementation loads \texttt{train.jsonl} and \texttt{test.jsonl} and reads the \texttt{text} and \texttt{label} fields.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Split & Messages & Ham & Spam \\
+\midrule
+Training & 31,716 & 15,553 & 16,163 \\
+Test & 2,000 & 992 & 1,008 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class distribution is approximately balanced. No separate validation split was used for the reported test results. Three approaches were compared:
+\begin{enumerate}
+    \item \textbf{K-nearest neighbours (KNN)}: TF-IDF vectors and cosine similarity.
+    \item \textbf{Support vector machine (SVM)}: 384-dimensional sentence embeddings and a linear SVM.
+    \item \textbf{MLP neural network}: sentence embeddings with ReLU and dropout.
+\end{enumerate}
+
+\section{Implementation Details}
+
+\subsection{KNN}
+
+\texttt{method1knn.py} creates TF-IDF features using English stop-word removal and a maximum vocabulary size of 5,000. It constructs a dense 31,716-by-5,000 training tensor and uses cosine similarity. The original run used K = 5 and majority voting among neighbouring labels.
+
+\subsection{Encoder and Linear SVM}
+
+\texttt{method2encoderonly.py} uses \texttt{all-MiniLM-L6-v2}. Text is mapped to normalized 384-dimensional embeddings, and \texttt{LinearSVC} is fitted on the training embeddings. The script reports precision, recall, F1-score, support, and saves the classifier as \texttt{spam\_svm.joblib}.
+
+\subsection{MLP Neural Network}
+
+\texttt{method3.py} also uses \texttt{all-MiniLM-L6-v2} embeddings. The MLP contains linear layers, ReLU activations, and 0.2 dropout before a binary logit output. Experiments used Adam with learning rate 0.001 and binary cross-entropy with logits. The first grid search tested depths 2--5, widths 64--512, and 60 epochs. The second tested depths 4--6, widths 512--2,048, and 100 epochs.
+
+\section{Results and Evaluation}
+
+\subsection{KNN Results}
+
+The primary K = 5 run achieved 97.45\% test accuracy. Ham precision/recall/F1 were 0.98/0.97/0.97, with 992 examples. Spam precision/recall/F1 were 0.97/0.98/0.97, with 1,008 examples. The macro and weighted averages were 0.97.
+
+The separate K-sweep reported 98.35\% for K = 6, 8, 9, 10, 12, and 98.35\% was the strongest repeated value; K = 40 gave 95.87\%. Exact KNN performance therefore depends on the selected neighbour count and run configuration.
+
+\subsection{SVM Results}
+
+The SVM implementation is complete and saves a trained model. A numerical test score was not included in the supplied results, so it is not reproduced here.
+
+\subsection{MLP Grid Search}
+
+In the 60-epoch run, K = 4 and width 512 and K = 5 and width 512 each achieved 98.45\% accuracy. In the 100-epoch run, K = 4 with width 512 and K = 6 with width 2,048 both achieved 98.65\% accuracy. The K = 4, width 512 configuration had ham F1 0.986357, spam F1 0.986640, macro F1 0.986499, and final training loss 0.001805.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Method & Reported test accuracy \\
+\midrule
+KNN, TF-IDF, K = 5 & 97.45\% \\
+SVM, sentence embeddings & Not supplied \\
+MLP, K = 4, width 512 & 98.65\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+
+The MLP recorded the strongest available accuracy. Compared with the primary KNN run, it improved test accuracy by 1.20 percentage points. It also produced balanced per-class F1 values for ham and spam.
+
+The low final losses in several MLP configurations indicate possible overfitting or excessive convergence on the training embeddings. Because the test set was used for model comparison, a separate validation set and repeated seeds are needed for reliable ranking. A confusion matrix and ROC-AUC analysis would provide stronger insight than accuracy alone.
+
+The SVM would be a useful linear baseline for direct comparison with the MLP because it uses the same type of sentence embeddings and is computationally less complex. Practical model selection should consider accuracy, training cost, inference cost, reproducibility, and interpretability.
+
+\subsection{Limitations and Future Work}
+
+Future work should use stratified cross-validation, add confidence intervals, include the numerical SVM report, and evaluate repeated random seeds. Additional work could analyse misclassified messages and test generalization to duplicated, malformed, or adversarial spam.
+
+\end{document}
